@@ -1,37 +1,47 @@
 import React, { useState, useEffect } from 'react';
 import ArticleList from './components/ArticleList';
 import _ from 'lodash';
+import { mockArticles } from './mockArticles';
+
+const AdBanner = () => (
+  <div style={{ height: 90, background: 'orange', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold' }}>
+    This is a late-loading ad!
+  </div>
+);
 
 function App() {
   const [articles, setArticles] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [loadingProgress, setLoadingProgress] = useState(0);
+  const [showBanner, setShowBanner] = useState(false);
   
-  // States for intentional slow re-renders
   const [filterText, setFilterText] = useState('');
   const [sortOrder, setSortOrder] = useState('none');
+
+  // Anti-pattern 4: Long Synchronous Task on Mount (blocks rendering)
+  useEffect(() => {
+    console.log('Simulating heavy analytics initialization...');
+    const start = performance.now();
+    while (performance.now() - start < 600) {
+      // This is a "spin lock" that freezes the UI
+    }
+    console.log('Analytics initialized.');
+  }, []);
+
+  // Anti-pattern 3: Late-injected ad banner causing layout shift
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setShowBanner(true);
+    }, 1200);
+    return () => clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     const fetchAllStories = async () => {
       setLoading(true);
       try {
-        // Fetch top 500 IDs
-        const response = await fetch('https://hacker-news.firebaseio.com/v0/topstories.json');
-        const storyIds = await response.json();
-        const stories = [];
-        
-        // Anti-pattern: sequential fetching in a loop
-        for (const id of storyIds.slice(0, 500)) {
-          const storyResp = await fetch(`https://hacker-news.firebaseio.com/v0/item/${id}.json`);
-          const storyData = await storyResp.json();
-          // Filter out nulls or deleted items
-          if (storyData && !storyData.deleted && !storyData.dead) {
-            stories.push(storyData);
-          }
-          // Update progress so we can see how agonizingly slow this is
-          setLoadingProgress(stories.length);
-        }
-        setArticles(stories);
+        // Simulate a slow sequential data fetch waterfall
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        setArticles(mockArticles);
       } catch (err) {
         console.error("Error fetching stories:", err);
       } finally {
@@ -41,7 +51,8 @@ function App() {
     fetchAllStories();
   }, []);
 
-  // Intentional anti-pattern: Expensive sorting and filtering on every render without useMemo
+
+  // Anti-pattern: Expensive sorting and filtering on every render without useMemo
   let displayedArticles = [...articles];
   
   if (filterText) {
@@ -51,62 +62,76 @@ function App() {
   }
   
   if (sortOrder === 'score') {
-    // Intentional anti-pattern: Bloated dependency usage
+    // Anti-pattern 5: Importing the full lodash library for simple sorting
     displayedArticles = _.sortBy(displayedArticles, 'score').reverse();
   }
 
   return (
-    <div className="min-h-screen bg-gray-100">
+    <div className="min-h-screen bg-gray-100 font-sans">
       <header className="bg-white shadow-sm sticky top-0 z-10">
         <div className="max-w-7xl mx-auto px-4 py-4 sm:px-6 lg:px-8">
           <h1 className="text-3xl font-extrabold text-orange-500">HackerNews Aggregator (Slow)</h1>
         </div>
       </header>
 
-      {/* Anti-pattern: Massive, unoptimized hero image delaying LCP */}
+      {/* Anti-pattern 3: Late-loading ad banner injected with no reserved space */}
+      {showBanner && <AdBanner />}
+
+      {/* Anti-pattern 2: Unoptimized Hero Image (large, loading="lazy", no width/height) */}
       <div className="w-full">
         <img 
-          src="https://images.unsplash.com/photo-1550751827-4bd374c3f58b?q=100&w=3000&auto=format&fit=crop" 
-          alt="Cyberpunk Hacker" 
-          // No explicit dimensions or loading="lazy" causing CLS and poor LCP
+          src="/hero.png" 
+          alt="Cyberpunk Hacker Hero" 
+          loading="lazy" 
           className="w-full h-auto"
+          style={{ width: '100%', height: 'auto' }}
         />
       </div>
 
-      <main className="max-w-4xl mx-auto px-4 py-8">
-        
-        <div className="bg-white p-4 rounded shadow mb-6 flex flex-col md:flex-row gap-4 justify-between items-center">
-          <input 
-            type="text" 
-            placeholder="Filter by title..."
-            value={filterText}
-            onChange={(e) => setFilterText(e.target.value)}
-            className="w-full md:w-1/2 p-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-orange-500"
-          />
-          <button 
-            onClick={() => setSortOrder(sortOrder === 'score' ? 'none' : 'score')}
-            className={`px-4 py-2 rounded font-medium transition-colors ${sortOrder === 'score' ? 'bg-orange-600 text-white' : 'bg-gray-200 text-gray-800'}`}
-          >
-            Sort by Score {sortOrder === 'score' ? '(Active)' : ''}
-          </button>
-        </div>
+      <main className="max-w-7xl mx-auto px-4 py-8 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
+          
+          {/* Main Feed Content Area */}
+          <div className="lg:col-span-3">
+            <div className="bg-white p-4 rounded shadow mb-6 flex flex-col md:flex-row gap-4 justify-between items-center">
+              <input 
+                type="text" 
+                placeholder="Filter by title..."
+                value={filterText}
+                onChange={(e) => setFilterText(e.target.value)}
+                className="w-full md:w-1/2 p-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-orange-500"
+              />
+              <button 
+                onClick={() => setSortOrder(sortOrder === 'score' ? 'none' : 'score')}
+                className={`px-4 py-2 rounded font-medium transition-colors ${sortOrder === 'score' ? 'bg-orange-600 text-white' : 'bg-gray-200 text-gray-800'}`}
+              >
+                Sort by Score {sortOrder === 'score' ? '(Active)' : ''}
+              </button>
+            </div>
 
-        {loading ? (
-          <div className="flex flex-col justify-center items-center h-64 gap-4">
-            <div className="text-xl text-gray-500 animate-pulse">
-              Loading news... (N+1 Waterfall in progress)
+            <ArticleList articles={displayedArticles} loading={loading} />
+
+            {/* Layout requirement: Infinite scroll trigger at the bottom */}
+            <div id="infinite-scroll-trigger" className="py-8 text-center text-gray-500 border-t border-gray-200 mt-6 font-semibold">
+              Load More Stories (Infinite Scroll Trigger)
             </div>
-            <div className="w-full max-w-md bg-gray-300 rounded-full h-4">
-              <div 
-                className="bg-orange-500 h-4 rounded-full transition-all duration-300" 
-                style={{ width: `${(loadingProgress / 500) * 100}%` }}
-              ></div>
-            </div>
-            <p className="text-sm text-gray-400">Fetched {loadingProgress} of 500</p>
           </div>
-        ) : (
-          <ArticleList articles={displayedArticles} />
-        )}
+
+          {/* Layout requirement: Sidebar with text headlines */}
+          <div className="lg:col-span-1">
+            <div className="bg-white p-4 rounded shadow">
+              <h2 className="text-lg font-bold mb-4 text-gray-800 border-b pb-2">Trending Headlines</h2>
+              <ul className="space-y-3">
+                <li className="text-sm font-medium hover:text-orange-500 cursor-pointer text-gray-600">Show HN: PyScript – Python in HTML</li>
+                <li className="text-sm font-medium hover:text-orange-500 cursor-pointer text-gray-600">Ask HN: What is your favorite book?</li>
+                <li className="text-sm font-medium hover:text-orange-500 cursor-pointer text-gray-600">Why I still use Vim in 2026</li>
+                <li className="text-sm font-medium hover:text-orange-500 cursor-pointer text-gray-600">Understanding Core Web Vitals</li>
+                <li className="text-sm font-medium hover:text-orange-500 cursor-pointer text-gray-600">Rust vs. Go for Web Services</li>
+              </ul>
+            </div>
+          </div>
+
+        </div>
       </main>
     </div>
   );
