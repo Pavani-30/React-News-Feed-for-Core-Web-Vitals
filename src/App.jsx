@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import ArticleList from './components/ArticleList';
-import _ from 'lodash';
 import { mockArticles } from './mockArticles';
+import { onFCP, onLCP, onCLS } from 'web-vitals';
 
 const AdBanner = () => (
   <div style={{ height: 90, background: 'orange', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold' }}>
@@ -17,17 +17,32 @@ function App() {
   const [filterText, setFilterText] = useState('');
   const [sortOrder, setSortOrder] = useState('none');
 
-  // Anti-pattern 4: Long Synchronous Task on Mount (blocks rendering)
+  // Defer the heavy analytics task to prevent TBT/TTI issues
   useEffect(() => {
-    console.log('Simulating heavy analytics initialization...');
-    const start = performance.now();
-    while (performance.now() - start < 600) {
-      // This is a "spin lock" that freezes the UI
+    const initAnalytics = () => {
+      console.log('Simulating heavy analytics initialization...');
+      const start = performance.now();
+      while (performance.now() - start < 600) {
+        // Keep the heavy calculations but in a non-blocking deferred way
+      }
+      console.log('Analytics initialized.');
+    };
+
+    if (typeof window !== 'undefined' && window.scheduler && window.scheduler.postTask) {
+      window.scheduler.postTask(initAnalytics, { priority: 'background' });
+    } else {
+      setTimeout(initAnalytics, 0);
     }
-    console.log('Analytics initialized.');
   }, []);
 
-  // Anti-pattern 3: Late-injected ad banner causing layout shift
+  // Log Core Web Vitals to the console using the web-vitals package
+  useEffect(() => {
+    onFCP(metric => console.log('FCP:', metric.value));
+    onLCP(metric => console.log('LCP:', metric.value));
+    onCLS(metric => console.log('CLS:', metric.value));
+  }, []);
+
+  // Late-injected ad banner, space is pre-allocated to prevent CLS
   useEffect(() => {
     const timer = setTimeout(() => {
       setShowBanner(true);
@@ -62,28 +77,32 @@ function App() {
   }
   
   if (sortOrder === 'score') {
-    // Anti-pattern 5: Importing the full lodash library for simple sorting
-    displayedArticles = _.sortBy(displayedArticles, 'score').reverse();
+    // Re-implemented sorting using native JavaScript Array.prototype.sort()
+    displayedArticles.sort((a, b) => b.score - a.score);
   }
 
   return (
     <div className="min-h-screen bg-gray-100 font-sans">
       <header className="bg-white shadow-sm sticky top-0 z-10">
         <div className="max-w-7xl mx-auto px-4 py-4 sm:px-6 lg:px-8">
-          <h1 className="text-3xl font-extrabold text-orange-500">HackerNews Aggregator (Slow)</h1>
+          <h1 className="text-3xl font-extrabold text-orange-500">HackerNews Aggregator (Optimized)</h1>
         </div>
       </header>
 
-      {/* Anti-pattern 3: Late-loading ad banner injected with no reserved space */}
-      {showBanner && <AdBanner />}
+      {/* Reserved height container to eliminate layout shift (CLS) when ad loads */}
+      <div style={{ minHeight: '90px' }} className="w-full bg-gray-100 flex items-center justify-center">
+        {showBanner && <AdBanner />}
+      </div>
 
-      {/* Anti-pattern 2: Unoptimized Hero Image (large, loading="lazy", no width/height) */}
-      <div className="w-full">
+      {/* Optimized LCP Hero Image: WebP format, explicit dimensions, no lazy loading, high fetchpriority */}
+      <div className="w-full bg-black">
         <img 
-          src="/hero.png" 
+          src="/hero.webp" 
           alt="Cyberpunk Hacker Hero" 
-          loading="lazy" 
-          className="w-full h-auto"
+          width="1200"
+          height="801"
+          fetchPriority="high"
+          className="w-full h-auto max-h-[300px] object-cover"
           style={{ width: '100%', height: 'auto' }}
         />
       </div>

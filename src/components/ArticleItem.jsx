@@ -12,13 +12,15 @@ const ArticleItem = ({ article }) => {
     <div className="bg-white rounded-lg shadow mb-4 transition-all hover:shadow-md border border-gray-100 p-4">
       <div className="flex flex-col md:flex-row gap-4 items-start md:items-center">
         
-        {/* Anti-pattern 3: Thumbnail image lacks width and height attributes */}
+        {/* Optimized: Thumbnail image has explicit width and height attributes */}
         <div className="shrink-0">
           <img 
             src={thumbnailSrc} 
             alt="Article Thumbnail" 
+            width="120"
+            height="80"
             className="rounded-md object-cover" 
-            style={{ width: '120px', height: '80px' }} // CSS style is not a substitute for width/height attributes
+            style={{ width: '120px', height: '80px' }} 
           />
         </div>
 
@@ -33,12 +35,14 @@ const ArticleItem = ({ article }) => {
           </a>
           
           <div className="mt-2 text-sm text-gray-500 flex flex-wrap items-center gap-3">
-            {/* Anti-pattern 3: Avatar image lacks width and height attributes */}
+            {/* Optimized: Avatar image has explicit width and height attributes */}
             <img 
               src={avatarSrc} 
               alt="Author Avatar" 
+              width="24"
+              height="24"
               className="rounded-full object-cover"
-              style={{ width: '24px', height: '24px' }} // CSS style is not a substitute for width/height attributes
+              style={{ width: '24px', height: '24px' }} 
             />
             <span className="flex items-center gap-1">
               <span className="font-semibold text-orange-600">{article.score}</span> points
